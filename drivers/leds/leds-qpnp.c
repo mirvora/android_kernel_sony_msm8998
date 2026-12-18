@@ -4969,6 +4969,34 @@ static const struct of_device_id spmi_match_table[] = {
 #define spmi_match_table NULL
 #endif
 
+static void qpnp_leds_shutdown(struct platform_device *pdev)
+{
+	struct qpnp_led_data *led_array = dev_get_drvdata(&pdev->dev);
+	int i;
+
+	if (!led_array)
+		return;
+
+	for (i = 0; i < led_array->num_leds; i++) {
+		if (led_array[i].id != QPNP_ID_RGB_RED &&
+		    led_array[i].id != QPNP_ID_RGB_GREEN &&
+		    led_array[i].id != QPNP_ID_RGB_BLUE)
+			continue;
+
+		if (led_array[i].rgb_sync) {
+			rgbcommon_turn_off_force(led_array[i].rgb_sync);
+			break;
+		}
+		if (led_array[i].rgb_cfg) {
+			led_array[i].cdev.brightness = 0;
+			qpnp_led_masked_write(&led_array[i],
+				RGB_LED_EN_CTL(led_array[i].base),
+				led_array[i].rgb_cfg->enable,
+				RGB_LED_DISABLE);
+		}
+	}
+}
+
 static struct platform_driver qpnp_leds_driver = {
 	.driver		= {
 		.name		= "qcom,leds-qpnp",
@@ -4976,6 +5004,7 @@ static struct platform_driver qpnp_leds_driver = {
 	},
 	.probe		= qpnp_leds_probe,
 	.remove		= qpnp_leds_remove,
+	.shutdown	= qpnp_leds_shutdown,
 };
 
 #ifdef CONFIG_LEDS_QPNP_RGB_SCALE
