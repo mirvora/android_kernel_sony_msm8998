@@ -1833,24 +1833,32 @@ static int ion_import_open(struct inode *inode, struct file *file)
 static long ion_import_ioctl(struct file *file, unsigned int cmd,
 			     unsigned long arg)
 {
-	/* The caller can reference only ION buffers it already holds as fds. */
+	/*
+	 * The caller can reference only ION buffers it already holds as fds,
+	 * plus cache maintenance on those buffers (needed by Adreno libgsl).
+	 */
 	switch (cmd) {
 	case ION_IOC_IMPORT:
 	case ION_IOC_FREE:
+	case ION_IOC_SYNC:
+	case ION_IOC_CLEAN_CACHES:
+	case ION_IOC_INV_CACHES:
+	case ION_IOC_CLEAN_INV_CACHES:
 		return ion_ioctl(file, cmd, arg);
+	case ION_IOC_CUSTOM: {
+		struct ion_custom_data custom;
+
+		if (copy_from_user(&custom, (void __user *)arg, sizeof(custom)))
+			return -EFAULT;
+		if (_IOC_TYPE(custom.cmd) != ION_IOC_MSM_MAGIC ||
+		    _IOC_NR(custom.cmd) > 2)
+			return -ENOTTY;
+		return ion_ioctl(file, cmd, arg);
+	}
 	default:
 		return -ENOTTY;
 	}
 }
-
-#ifdef CONFIG_COMPAT
-static long ion_import_compat_ioctl(struct file *file, unsigned int cmd,
-				    unsigned long arg)
-{
-	/* Both permitted commands contain only 32-bit fields. */
-	return ion_import_ioctl(file, cmd, (unsigned long)compat_ptr(arg));
-}
-#endif
 
 static const struct file_operations ion_import_fops = {
 	.owner		= THIS_MODULE,
@@ -1858,7 +1866,7 @@ static const struct file_operations ion_import_fops = {
 	.release	= ion_release,
 	.unlocked_ioctl	= ion_import_ioctl,
 #ifdef CONFIG_COMPAT
-	.compat_ioctl	= ion_import_compat_ioctl,
+	.compat_ioctl	= compat_ion_ioctl,
 #endif
 };
 #endif
