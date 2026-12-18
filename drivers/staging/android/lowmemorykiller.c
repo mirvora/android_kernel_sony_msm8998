@@ -421,7 +421,10 @@ void tune_lmk_zone_param(struct zonelist *zonelist, int classzone_idx,
 		if (zone_idx > classzone_idx) {
 			if (other_free != NULL)
 				*other_free -= zone_page_state(zone,
-							       NR_FREE_PAGES);
+							       NR_FREE_PAGES) +
+					(zone_page_state(zone,
+					 NR_INDIRECTLY_RECLAIMABLE_BYTES) >>
+					 PAGE_SHIFT);
 			if (other_file != NULL)
 				*other_file -= zone_page_state(zone,
 							       NR_FILE_PAGES)
@@ -564,15 +567,15 @@ static unsigned long lowmem_scan(struct shrinker *s, struct shrink_control *sc)
 	if (!mutex_trylock(&scan_mutex))
 		return 0;
 
-	other_free = global_page_state(NR_FREE_PAGES);
+	other_free = global_page_state(NR_FREE_PAGES) +
+		(global_page_state(NR_INDIRECTLY_RECLAIMABLE_BYTES) >>
+		 PAGE_SHIFT);
 
-	if (global_page_state(NR_SHMEM) + total_swapcache_pages() <
-		global_page_state(NR_FILE_PAGES) + zcache_pages())
-		other_file = global_page_state(NR_FILE_PAGES) + zcache_pages() -
-						global_page_state(NR_SHMEM) -
-						global_page_state(NR_UNEVICTABLE) -
-						total_swapcache_pages();
-	else
+	other_file = global_page_state(NR_FILE_PAGES) + zcache_pages() -
+					global_page_state(NR_SHMEM) -
+					global_page_state(NR_UNEVICTABLE) -
+					total_swapcache_pages();
+	if (other_file < 0)
 		other_file = 0;
 
 	tune_lmk_param(&other_free, &other_file, sc);
