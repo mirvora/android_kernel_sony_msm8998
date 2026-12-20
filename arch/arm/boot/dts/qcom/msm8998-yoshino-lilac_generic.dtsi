@@ -78,9 +78,15 @@
 			sony,nfc_int = <&tlmm 92 0>;
 			sony,nfc_wake = <&tlmm 93 0>;
 
+			/*
+			 * Sony's JP boards (lilac_dcm) run GPIO 92 with bias-disable;
+			 * the ROW msm_gpio_92 default below pulls it down. cxd224x
+			 * selects these states at probe/resume so the JP bias applies
+			 * only when the FeliCa driver is loaded.
+			 */
 			pinctrl-names = "felica_active","felica_suspend";
-			pinctrl-0 = <&msm_gpio_92>;
-			pinctrl-1 = <&msm_gpio_92>;
+			pinctrl-0 = <&msm_gpio_92_felica>;
+			pinctrl-1 = <&msm_gpio_92_felica>;
 
 			/* Defined in Clock Distribution */
 			clocks = <&clock_gcc clk_ln_bb_clk3_pin>;
@@ -115,6 +121,21 @@
 			pins = "gpio92";
 			drive-strength = <2>;
 			bias-pull-down;
+			input-enable;
+		};
+	};
+
+	/* GPIO_92 as Sony's docomo SO-02K board configures it (lilac_dcm.dtsi) */
+	msm_gpio_92_felica: msm_gpio_92_felica {
+		mux {
+			pins = "gpio92";
+			function = "gpio";
+		};
+
+		config {
+			pins = "gpio92";
+			drive-strength = <2>;
+			bias-disable;
 			input-enable;
 		};
 	};
