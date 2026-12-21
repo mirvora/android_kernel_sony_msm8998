@@ -20,14 +20,11 @@
  */
 
 #include <linux/delay.h>
-#include <linux/fb.h>
 #include <linux/gpio.h>
-#include <linux/input.h>
 #include <linux/interrupt.h>
 #include <linux/kernel.h>
 #include <linux/module.h>
 #include <linux/mutex.h>
-#include <linux/notifier.h>
 #include <linux/of.h>
 #include <linux/of_gpio.h>
 #include <linux/regulator/consumer.h>
@@ -69,7 +66,6 @@ static struct vreg_config vreg_conf[] = {
 
 struct fpc1145_data {
 	struct device *dev;
-	struct input_dev *input;
 	struct pinctrl *fingerprint_pinctrl;
 	struct pinctrl_state *pinctrl_state[ARRAY_SIZE(pctl_names)];
 	struct regulator *vreg[ARRAY_SIZE(vreg_conf)];
@@ -80,8 +76,6 @@ struct fpc1145_data {
 	struct mutex lock;
 	bool prepared;
 	atomic_t wakeup_enabled;
-	struct notifier_block fb_notifier;
-	bool screen_off;
 	bool pm_wakeup;
 	bool vcc_spi;
 	bool vdd_io;
@@ -91,23 +85,6 @@ struct fpc1145_data {
 #define FPC1145_WAKE_HOLD_MS 3000
 
 static irqreturn_t fpc1145_irq_handler(int irq, void *handle);
-
-static int fpc1145_fb_notifier_cb(struct notifier_block *nb,
-	unsigned long event, void *data)
-{
-	struct fpc1145_data *fpc1145 =
-		container_of(nb, struct fpc1145_data, fb_notifier);
-	struct fb_event *evdata = data;
-	int blank;
-
-	if (event != FB_EVENT_BLANK || !evdata || !evdata->data)
-		return NOTIFY_DONE;
-
-	blank = *(int *)evdata->data;
-	fpc1145->screen_off = (blank != FB_BLANK_UNBLANK);
-
-	return NOTIFY_DONE;
-}
 
 static int vreg_setup(struct fpc1145_data *fpc1145, const char *name,
 	bool enable)
@@ -513,12 +490,6 @@ static irqreturn_t fpc1145_irq_handler(int irq, void *handle)
 
 	if (atomic_read(&fpc1145->wakeup_enabled)) {
 		pm_wakeup_event(fpc1145->dev, FPC1145_WAKE_HOLD_MS);
-		if (fpc1145->input && fpc1145->screen_off) {
-			input_report_key(fpc1145->input, KEY_WAKEUP, 1);
-			input_sync(fpc1145->input);
-			input_report_key(fpc1145->input, KEY_WAKEUP, 0);
-			input_sync(fpc1145->input);
-		}
 		dev_info(fpc1145->dev, "%s: wakeup mode\n", __func__);
 	} else {
 		dev_dbg(fpc1145->dev, "%s\n", __func__);
@@ -636,28 +607,6 @@ static int fpc1145_probe(struct platform_device *pdev)
 	if (rc)
 		goto exit;
 
-	fpc1145->input = devm_input_allocate_device(dev);
-	if (!fpc1145->input) {
-		dev_err(dev, "could not allocate input device\n");
-		rc = -ENOMEM;
-		goto exit;
-	}
-	fpc1145->input->name = "fpc1145";
-	fpc1145->input->dev.parent = dev;
-	input_set_capability(fpc1145->input, EV_KEY, KEY_WAKEUP);
-	rc = input_register_device(fpc1145->input);
-	if (rc) {
-		dev_err(dev, "could not register input device\n");
-		goto exit;
-	}
-
-	fpc1145->fb_notifier.notifier_call = fpc1145_fb_notifier_cb;
-	rc = fb_register_client(&fpc1145->fb_notifier);
-	if (rc) {
-		dev_err(dev, "could not register fb notifier\n");
-		goto exit;
-	}
-
 	irqf = IRQF_TRIGGER_RISING | IRQF_ONESHOT | IRQF_PERF_CRITICAL;
 	mutex_init(&fpc1145->lock);
 	rc = devm_request_threaded_irq(dev, gpio_to_irq(fpc1145->irq_gpio),
@@ -690,7 +639,6 @@ static int fpc1145_remove(struct platform_device *pdev)
 {
 	struct fpc1145_data *fpc1145 = platform_get_drvdata(pdev);
 
-	fb_unregister_client(&fpc1145->fb_notifier);
 	if (fpc1145->pm_wakeup)
 		disable_irq_wake(gpio_to_irq(fpc1145->irq_gpio));
 	device_init_wakeup(fpc1145->dev, false);
