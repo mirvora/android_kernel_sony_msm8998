@@ -265,6 +265,7 @@
  */
 #ifdef CONFIG_DEBUG_INFO_BTF
 #define BTF_DATA()							\
+	. = ALIGN(4);							\
 	.BTF.ref : AT(ADDR(.BTF.ref) - LOAD_OFFSET) {			\
 		VMLINUX_SYMBOL(__start_BTF_ref) = .;			\
 		KEEP(*(.BTF.ref))					\
