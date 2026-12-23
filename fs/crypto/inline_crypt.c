@@ -82,27 +82,13 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 		return 0;
 
 	/* blk-crypto must implement the needed encryption algorithm */
-	if (crypto_mode == BLK_ENCRYPTION_MODE_INVALID) {
-#ifndef CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK
-		fscrypt_warn(inode,
-			     "Inline encryption is required, but encryption mode has no blk-crypto support");
-		return -EOPNOTSUPP;
-#else
+	if (crypto_mode == BLK_ENCRYPTION_MODE_INVALID)
 		return 0;
-#endif
-	}
 
 	/* The filesystem must be mounted with -o inlinecrypt */
 	if (!sb->s_cop->inline_crypt_enabled ||
-	    !sb->s_cop->inline_crypt_enabled(sb)) {
-#ifndef CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK
-		fscrypt_warn(inode,
-			     "Inline encryption is required, but filesystem is not mounted with inlinecrypt");
-		return -EOPNOTSUPP;
-#else
+	    !sb->s_cop->inline_crypt_enabled(sb))
 		return 0;
-#endif
-	}
 
 	/*
 	 * When a page contains multiple logically contiguous filesystem blocks,
@@ -142,15 +128,8 @@ int fscrypt_select_encryption_impl(struct fscrypt_info *ci,
 							   crypto_mode,
 							   dun_bytes,
 							   sb->s_blocksize,
-							   is_hw_wrapped_key)) {
-#ifndef CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK
-			fscrypt_warn(inode,
-				     "Inline encryption hardware does not support mode %d, %u DUN bytes, %u-byte data units",
-				     crypto_mode, dun_bytes, sb->s_blocksize);
-			err = -EOPNOTSUPP;
-#endif
+							   is_hw_wrapped_key))
 			goto out_free_devs;
-		}
 	}
 
 	ci->ci_inlinecrypt = true;
