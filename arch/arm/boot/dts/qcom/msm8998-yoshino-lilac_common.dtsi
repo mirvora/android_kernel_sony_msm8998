@@ -20,6 +20,15 @@
 #include "msm8998-yoshino-common.dtsi"
 #include "dsi-panel-lilac.dtsi"
 
+&sdhc_2 {
+	qcom,pm-qos-irq-type = "affine_irq";
+	qcom,pm-qos-irq-latency = <70 70>;
+	/* Keep the CPU-group vote across short gaps in a burst of SD I/O. */
+	qcom,pm-qos-cpu-groups = <0xff>;
+	qcom,pm-qos-legacy-latency-us = <70 70>;
+	qcom,pm-qos-legacy-delayed-unvote;
+};
+
 &soc {
 	/* I2C: BLSP5 */
 	i2c@c179000 { /* BLSP1 QUP5 */
