@@ -14006,7 +14006,9 @@ int wlan_hdd_cfg80211_init(struct device *dev,
 			struct ieee80211_supported_band *band = wiphy->bands[i];
 
 			if (HDD_NL80211_BAND_2GHZ == i &&
-				SIR_BAND_5_GHZ == pCfg->nBandCapability) {
+				SIR_BAND_5_GHZ ==
+				hdd_get_wifi_band_override(
+					pCfg->nBandCapability)) {
 				/* 5G only */
 #ifdef WLAN_ENABLE_SOCIAL_CHANNELS_5G_ONLY
 				/* Enable social channels for P2P */
@@ -14020,7 +14022,9 @@ int wlan_hdd_cfg80211_init(struct device *dev,
 					IEEE80211_CHAN_DISABLED;
 				continue;
 			} else if (HDD_NL80211_BAND_5GHZ == i &&
-				   SIR_BAND_2_4_GHZ == pCfg->nBandCapability) {
+				   SIR_BAND_2_4_GHZ ==
+				   hdd_get_wifi_band_override(
+					pCfg->nBandCapability)) {
 				/* 2G only */
 				band->channels[j].flags |=
 					IEEE80211_CHAN_DISABLED;

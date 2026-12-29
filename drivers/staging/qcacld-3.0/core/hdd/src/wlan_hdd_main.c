@@ -1787,6 +1787,9 @@ void hdd_update_tgt_cfg(void *context, void *param)
 
 	hdd_ctx->curr_band =
 		hdd_get_wifi_band_override(hdd_ctx->config->nBandCapability);
+	if (hdd_ctx->wiphy)
+		wlan_hdd_cfg80211_update_band(hdd_ctx->wiphy,
+					      hdd_ctx->curr_band);
 
 	if (!cds_is_driver_recovering() || cds_is_driver_in_bad_state()) {
 		hdd_ctx->reg.reg_domain = cfg->reg_domain;
@@ -9798,7 +9801,8 @@ static int hdd_update_cds_config(hdd_context_t *hdd_ctx)
 		hdd_ctx->config->auto_pwr_save_fail_mode;
 
 	cds_cfg->ito_repeat_count = hdd_ctx->config->ito_repeat_count;
-	cds_cfg->bandcapability = hdd_ctx->config->nBandCapability;
+	cds_cfg->bandcapability =
+		hdd_get_wifi_band_override(hdd_ctx->config->nBandCapability);
 	cds_cfg->delay_before_vdev_stop =
 		hdd_ctx->config->delay_before_vdev_stop;
 

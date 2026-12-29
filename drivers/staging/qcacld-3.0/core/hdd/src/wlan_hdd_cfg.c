@@ -10347,7 +10347,9 @@ QDF_STATUS hdd_set_sme_config(hdd_context_t *pHddCtx)
 	smeConfig->csrConfig.fEnableBypass11d = pConfig->enableBypass11d;
 	smeConfig->csrConfig.fEnableDFSChnlScan = pConfig->enableDFSChnlScan;
 	smeConfig->csrConfig.nRoamPrefer5GHz = pConfig->nRoamPrefer5GHz;
-	smeConfig->csrConfig.nRoamIntraBand = pConfig->nRoamIntraBand;
+	smeConfig->csrConfig.nRoamIntraBand =
+		(smeConfig->csrConfig.bandCapability != SIR_BAND_ALL) ?
+		1 : pConfig->nRoamIntraBand;
 	smeConfig->csrConfig.nProbes = pConfig->nProbes;
 
 	smeConfig->csrConfig.nRoamScanHomeAwayTime =
