@@ -2465,6 +2465,7 @@ uint8_t hdd_get_operating_channel(hdd_context_t *pHddCtx,
 
 void hdd_set_conparam(uint32_t con_param);
 enum tQDF_GLOBAL_CON_MODE hdd_get_conparam(void);
+tSirRFBand hdd_get_wifi_band_override(tSirRFBand default_band);
 
 void hdd_abort_mac_scan(hdd_context_t *pHddCtx, uint8_t sessionId,
 			uint32_t scan_id, eCsrAbortReason reason);

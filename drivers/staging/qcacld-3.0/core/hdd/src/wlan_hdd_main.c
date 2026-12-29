@@ -584,6 +584,9 @@ static int con_mode;
 /* Variable to hold connection mode including module parameter con_mode */
 static int curr_con_mode;
 
+/* User-configured Wi-Fi frequency band (0 = auto, 1 = 5 GHz, 2 = 2.4 GHz) */
+static int wifi_band = WLAN_HDD_UI_BAND_AUTO;
+
 /**
  * hdd_map_nl_chan_width() - Map NL channel width to internal representation
  * @ch_width: NL channel width
@@ -1782,7 +1785,8 @@ void hdd_update_tgt_cfg(void *context, void *param)
 		hdd_warn("ini BandCapability not supported by the target");
 	}
 
-	hdd_ctx->curr_band = hdd_ctx->config->nBandCapability;
+	hdd_ctx->curr_band =
+		hdd_get_wifi_band_override(hdd_ctx->config->nBandCapability);
 
 	if (!cds_is_driver_recovering() || cds_is_driver_in_bad_state()) {
 		hdd_ctx->reg.reg_domain = cfg->reg_domain;
@@ -13317,6 +13321,50 @@ void hdd_set_conparam(uint32_t con_param)
 	curr_con_mode = con_param;
 }
 
+tSirRFBand hdd_get_wifi_band_override(tSirRFBand default_band)
+{
+	switch (wifi_band) {
+	case WLAN_HDD_UI_BAND_5_GHZ:
+		return SIR_BAND_5_GHZ;
+	case WLAN_HDD_UI_BAND_2_4_GHZ:
+		return SIR_BAND_2_4_GHZ;
+	case WLAN_HDD_UI_BAND_AUTO:
+	default:
+		return default_band;
+	}
+}
+
+static int wifi_band_handler(const char *kmessage,
+			     const struct kernel_param *kp)
+{
+	int ret, val;
+	hdd_context_t *hdd_ctx;
+	hdd_adapter_t *adapter;
+
+	ret = kstrtoint(kmessage, 10, &val);
+	if (ret)
+		return ret;
+
+	if (val != WLAN_HDD_UI_BAND_AUTO &&
+	    val != WLAN_HDD_UI_BAND_5_GHZ &&
+	    val != WLAN_HDD_UI_BAND_2_4_GHZ)
+		return -EINVAL;
+
+	wifi_band = val;
+
+	hdd_ctx = cds_get_context(QDF_MODULE_ID_HDD);
+	if (wlan_hdd_validate_context(hdd_ctx))
+		return 0;
+
+	cds_ssr_protect(__func__);
+	adapter = hdd_get_adapter(hdd_ctx, QDF_STA_MODE);
+	if (adapter && adapter->dev)
+		ret = hdd_set_band(adapter->dev, (u8)val);
+	cds_ssr_unprotect(__func__);
+
+	return ret;
+}
+
 /**
  * hdd_clean_up_pre_cac_interface() - Clean up the pre cac interface
  * @hdd_ctx: HDD context
@@ -13814,9 +13862,16 @@ static const struct kernel_param_ops fwpath_ops = {
 	.get = param_get_string,
 };
 
+static const struct kernel_param_ops wifi_band_ops = {
+	.set = wifi_band_handler,
+	.get = param_get_int,
+};
+
 module_param_cb(con_mode, &con_mode_ops, &con_mode,
 		S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 module_param_cb(fwpath, &fwpath_ops, &fwpath,
+		S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
+module_param_cb(wifi_band, &wifi_band_ops, &wifi_band,
 		S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH);
 
 module_param(enable_dfs_chan_scan, int, S_IRUSR | S_IRGRP | S_IROTH);

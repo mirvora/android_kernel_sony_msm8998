@@ -10332,15 +10332,16 @@ QDF_STATUS hdd_set_sme_config(hdd_context_t *pHddCtx)
 	smeConfig->csrConfig.AdHocChannel24 = pConfig->AdHocChannel24G;
 	smeConfig->csrConfig.ProprietaryRatesEnabled = 0;
 	smeConfig->csrConfig.HeartbeatThresh50 = 40;
-	smeConfig->csrConfig.bandCapability = pConfig->nBandCapability;
-	if (pConfig->nBandCapability == SIR_BAND_2_4_GHZ) {
+	smeConfig->csrConfig.bandCapability =
+		hdd_get_wifi_band_override(pConfig->nBandCapability);
+	if (smeConfig->csrConfig.bandCapability == SIR_BAND_2_4_GHZ) {
 		smeConfig->csrConfig.Is11hSupportEnabled = 0;
 	} else {
 		smeConfig->csrConfig.Is11hSupportEnabled =
 			pConfig->Is11hSupportEnabled;
 	}
 	smeConfig->csrConfig.cbChoice = 0;
-	smeConfig->csrConfig.eBand = pConfig->nBandCapability;
+	smeConfig->csrConfig.eBand = smeConfig->csrConfig.bandCapability;
 	smeConfig->csrConfig.nTxPowerCap = pConfig->nTxPowerCap;
 	smeConfig->csrConfig.allow_tpc_from_ap = pConfig->allow_tpc_from_ap;
 	smeConfig->csrConfig.fEnableBypass11d = pConfig->enableBypass11d;
