@@ -1984,7 +1984,8 @@ void wlan_hdd_cfg80211_acs_ch_select_evt(hdd_adapter_t *adapter)
 
 	vendor_event = cfg80211_vendor_event_alloc(hdd_ctx->wiphy,
 			&(adapter->wdev),
-			4 * sizeof(u8) + 1 * sizeof(u16) + 4 + NLMSG_HDRLEN,
+			5 * nla_total_size(sizeof(u8)) +
+			nla_total_size(sizeof(u16)) + NLMSG_HDRLEN,
 			QCA_NL80211_VENDOR_SUBCMD_DO_ACS_INDEX,
 			GFP_KERNEL);
 
@@ -15689,13 +15690,26 @@ static int __wlan_hdd_cfg80211_add_key(struct wiphy *wiphy,
 			}
 		}
 
-		/* Save the key in ap ctx for use on START_BASS and restart */
+		/* Save the key in ap ctx for use on START_BSS and restart.
+		 * Do not overwrite the broadcast data GTK with an IGTK.
+		 */
 		if (pairwise ||
 			eCSR_ENCRYPT_TYPE_WEP40_STATICKEY == setKey.encType ||
 			eCSR_ENCRYPT_TYPE_WEP104_STATICKEY == setKey.encType)
 			qdf_mem_copy(&ap_ctx->wepKey[key_index], &setKey,
 				     sizeof(tCsrRoamSetKey));
-		else
+		else if (
+#ifdef WLAN_FEATURE_11W
+			setKey.encType != eCSR_ENCRYPT_TYPE_AES_CMAC
+#if defined(WLAN_FEATURE_GMAC) && \
+		(LINUX_VERSION_CODE >= KERNEL_VERSION(4, 4, 0))
+			&& setKey.encType != eCSR_ENCRYPT_TYPE_AES_GMAC_128
+			&& setKey.encType != eCSR_ENCRYPT_TYPE_AES_GMAC_256
+#endif
+#else
+			true
+#endif
+		)
 			qdf_mem_copy(&ap_ctx->groupKey, &setKey,
 				     sizeof(tCsrRoamSetKey));
 
